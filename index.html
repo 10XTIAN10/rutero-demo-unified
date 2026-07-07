@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rutero — Vive la experiencia</title>
+
+<!-- 1. Unified Script — incluye Analytics + Web Experiment por defecto -->
+<script src="https://cdn.amplitude.com/script/458dd9d688f8cf55b1df31bd22217671.js"></script>
+
+<!-- 2. Guides & Surveys — script separado, va después del Unified Script -->
+<script src="https://cdn.amplitude.com/script/458dd9d688f8cf55b1df31bd22217671.engagement.js"></script>
+
+<!-- 3. Feature Experiment — bundle UMD standalone vía unpkg, versión fija -->
+<script src="https://unpkg.com/@amplitude/experiment-js-client@1.21.3/dist/experiment.umd.js"></script>
+
+<style>
+  :root {
+    --bg: #FBF8F3;
+    --surface: #FFFFFF;
+    --ink: #1F2A24;
+    --primary: #1E6F5C;
+    --primary-dark: #145247;
+    --accent: #E8874A;
+    --accent-2: #F2C230;
+    --muted: #6B7A73;
+    --border: #E7E1D6;
+    --danger: #D8524B;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  .view { display: none; min-height: 100vh; }
+  .view.active { display: block; }
+
+  /* ---- Nav ---- */
+  .nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 40px; background: var(--surface); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-weight: 800; font-size: 22px; letter-spacing: -0.5px; color: var(--primary-dark); }
+  .logo span { color: var(--accent); }
+  .nav-links { display: flex; gap: 26px; align-items: center; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 14px; cursor: pointer; }
+  .nav-links a:hover, .nav-links a.active { color: var(--primary-dark); font-weight: 600; }
+  .btn {
+    background: var(--primary); color: white; border: none; padding: 12px 22px;
+    border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 14px;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--ink); }
+  .btn-block { width: 100%; padding: 14px; font-size: 15px; }
+  .btn-accent { background: var(--accent); }
+  .btn-accent:hover { background: #D9723A; }
+
+  /* ---- Hero + search ---- */
+  .hero {
+    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    color: white; padding: 70px 20px 110px; text-align: center;
+  }
+  .hero h1 { font-size: 42px; font-weight: 800; letter-spacing: -1px; margin-bottom: 12px; }
+  .hero p { opacity: 0.9; font-size: 17px; margin-bottom: 36px; }
+
+  .search-box {
+    background: white; border-radius: 16px; padding: 20px; max-width: 900px; margin: 0 auto;
+    display: flex; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.2); flex-wrap: wrap;
+    transform: translateY(40px);
+  }
+  .search-field { flex: 1; min-width: 140px; text-align: left; }
+  .search-field label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .search-field input { width: 100%; border: none; font-size: 14px; color: var(--ink); background: transparent; }
+  .search-field input:focus { outline: none; }
+  .search-field { border-right: 1px solid var(--border); padding-right: 12px; }
+  .search-field:last-of-type { border-right: none; }
+  .search-btn { background: var(--accent); color: white; border: none; padding: 0 28px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  .search-btn:hover { background: #D9723A; }
+
+  .content { max-width: 1100px; margin: 0 auto; padding: 80px 24px 40px; }
+  .section-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; }
+
+  .destinations-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 60px; }
+  .dest-card {
+    border-radius: 16px; overflow: hidden; cursor: pointer; position: relative; height: 140px;
+    display: flex; align-items: flex-end; padding: 14px; color: white; font-weight: 700; font-size: 15px;
+  }
+  .dest-card:hover { transform: scale(1.02); }
+  .dest-card::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent, rgba(0,0,0,.55)); }
+  .dest-card span { position: relative; z-index: 1; }
+
+  .tours-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 60px; }
+  .tour-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; cursor: pointer; }
+  .tour-card:hover { box-shadow: 0 12px 30px rgba(0,0,0,.08); }
+  .tour-img { height: 150px; display: flex; align-items: center; justify-content: center; font-size: 40px; position: relative; }
+  .tour-wishlist { position: absolute; top: 10px; right: 10px; background: white; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; }
+  .tour-body { padding: 16px; }
+  .tour-name { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .tour-loc { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .tour-rating { font-size: 13px; margin-bottom: 8px; }
+  .tour-price { font-weight: 800; font-size: 16px; color: var(--primary-dark); }
+  .tour-price span { font-weight: 400; color: var(--muted); font-size: 12px; }
+
+  .stats { display: flex; justify-content: center; gap: 60px; padding: 20px 20px 80px; }
+  .stat { text-align: center; }
+  .stat .num { font-size: 30px; font-weight: 800; color: var(--accent); }
+  .stat .label { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  /* ---- Search results / filters ---- */
+  .filters-bar { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+  .filter-chip { background: var(--surface); border: 1px solid var(--border); padding: 8px 16px; border-radius: 20px; font-size: 13px; cursor: pointer; }
+  .filter-chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+  .results-list { display: flex; flex-direction: column; gap: 16px; }
+  .result-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; display: flex; gap: 20px; padding: 16px; cursor: pointer; }
+  .result-card:hover { box-shadow: 0 12px 30px rgba(0,0,0,.08); }
+  .result-img { width: 160px; height: 110px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 34px; }
+  .result-info { flex: 1; }
+  .result-info h3 { font-size: 16px; margin-bottom: 4px; }
+  .result-info .loc { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .result-price-col { text-align: right; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+
+  /* ---- Tour detail / checkout ---- */
+  .detail-wrap { max-width: 720px; margin: 0 auto; padding: 40px 24px; }
+  .back-link { color: var(--muted); font-size: 13px; cursor: pointer; display: inline-block; margin-bottom: 20px; }
+  .detail-hero { height: 220px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 60px; margin-bottom: 20px; }
+  .detail-title { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
+  .detail-loc { color: var(--muted); margin-bottom: 20px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 20px; }
+  .field-row { display: flex; gap: 16px; margin-bottom: 16px; }
+  .field { flex: 1; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--ink); font-size: 14px;
+  }
+  .field input:focus { outline: none; border-color: var(--primary); }
+  .error-msg { color: var(--danger); font-size: 12px; margin-top: 6px; display: none; }
+
+  .stepper { display: flex; align-items: center; gap: 16px; }
+  .stepper button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); font-size: 18px; cursor: pointer; }
+  .stepper .count { font-size: 16px; font-weight: 700; min-width: 24px; text-align: center; }
+
+  .price-row { display: flex; justify-content: space-between; padding: 10px 0; font-size: 14px; }
+  .price-row.total { font-weight: 800; font-size: 17px; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 14px; }
+  .price-row .label { color: var(--muted); }
+
+  .payment-option { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; cursor: pointer; }
+  .payment-option.selected { border-color: var(--primary); background: #F0F7F4; }
+  .payment-option .icon { font-size: 20px; }
+
+  .success-check { width: 76px; height: 76px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-size: 34px; margin: 0 auto 20px; }
+
+  /* ---- My Trips ---- */
+  .mytrips-topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .trip-item { display: flex; justify-content: space-between; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; margin-bottom: 12px; cursor: pointer; }
+  .trip-item:hover { box-shadow: 0 8px 24px rgba(0,0,0,.06); }
+  .trip-left { display: flex; align-items: center; gap: 16px; }
+  .trip-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+
+  /* ---- Badge ---- */
+  #amp-badge {
+    position: fixed; bottom: 20px; right: 20px; background: #1B1B1B; color: white;
+    border-radius: 14px; padding: 14px 18px; font-size: 11px; z-index: 9999;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4); font-family: sans-serif; min-width: 220px;
+  }
+  #amp-badge .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  #amp-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #555; flex-shrink: 0; }
+  #amp-badge .dot.on { background: #22C55E; }
+  #amp-badge .dot.off { background: #EF4444; }
+  #amp-badge .title { font-weight: 700; margin-bottom: 6px; opacity: 0.9; }
+</style>
+</head>
+<body>
+
+<!-- ============ LANDING ============ -->
+<div class="view active" id="view-landing">
+  <div class="nav">
+    <div class="logo">Rutero<span>.</span></div>
+    <div class="nav-links">
+      <a onclick="navClick('Destinos')">Destinos</a>
+      <a onclick="navClick('Experiencias')">Experiencias</a>
+      <a onclick="ctaClicked('nav_mytrips'); goTo('mytrips')">Mis viajes</a>
+    </div>
+    <button class="btn" onclick="ctaClicked('nav_search'); scrollToSearch()">Buscar tours</button>
+  </div>
+
+  <div class="hero">
+    <h1>Vive la experiencia, no solo el viaje.</h1>
+    <p>Miles de tours y actividades en toda Latinoamérica, reservados en minutos.</p>
+    <div class="search-box" id="search-box">
+      <div class="search-field">
+        <label>Destino</label>
+        <input type="text" id="search-destination" placeholder="¿A dónde vas?" value="Bariloche" onfocus="searchFieldFocused('destination')">
+      </div>
+      <div class="search-field">
+        <label>Fecha</label>
+        <input type="date" id="search-date" value="2026-08-15" onfocus="searchFieldFocused('date')">
+      </div>
+      <div class="search-field">
+        <label>Viajeros</label>
+        <input type="number" id="search-travelers" min="1" value="2" onfocus="searchFieldFocused('travelers')" oninput="searchTravelersChanged(this.value)">
+      </div>
+      <button class="search-btn" onclick="performSearch()">Buscar</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="section-title">Destinos populares</div>
+    <div class="destinations-grid">
+      <div class="dest-card" style="background:#2E7D5B;" onclick="destinationClicked('Bariloche')"><span>Bariloche</span></div>
+      <div class="dest-card" style="background:#C0562E;" onclick="destinationClicked('Cusco')"><span>Cusco</span></div>
+      <div class="dest-card" style="background:#2B6FA8;" onclick="destinationClicked('Cartagena')"><span>Cartagena</span></div>
+      <div class="dest-card" style="background:#7A4FA3;" onclick="destinationClicked('Atacama')"><span>Atacama</span></div>
+    </div>
+
+    <div class="section-title">Experiencias destacadas</div>
+    <div class="tours-grid" id="featured-tours"></div>
+
+    <div class="stats">
+      <div class="stat"><div class="num">+50K</div><div class="label">viajeros felices</div></div>
+      <div class="stat"><div class="num">1.200</div><div class="label">experiencias activas</div></div>
+      <div class="stat"><div class="num">4.9★</div><div class="label">rating promedio</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SEARCH RESULTS ============ -->
+<div class="view" id="view-search">
+  <div class="nav">
+    <div class="logo" style="cursor:pointer;" onclick="goTo('landing')">Rutero<span>.</span></div>
+    <div class="nav-links"><a onclick="ctaClicked('nav_mytrips'); goTo('mytrips')">Mis viajes</a></div>
+  </div>
+  <div class="content" style="padding-top:40px;">
+    <div class="back-link" onclick="goTo('landing', true)">← Volver</div>
+    <div class="section-title" id="search-results-title">Resultados</div>
+    <div class="filters-bar">
+      <div class="filter-chip active" onclick="filterApplied('todos', this)">Todos</div>
+      <div class="filter-chip" onclick="filterApplied('trekking', this)">Trekking</div>
+      <div class="filter-chip" onclick="filterApplied('gastronomia', this)">Gastronomía</div>
+      <div class="filter-chip" onclick="filterApplied('aventura', this)">Aventura</div>
+    </div>
+    <div class="results-list" id="results-list"></div>
+  </div>
+</div>
+
+<!-- ============ TOUR DETAIL ============ -->
+<div class="view" id="view-tour-detail">
+  <div class="detail-wrap">
+    <div class="back-link" onclick="goTo('search', true)">← Volver a resultados</div>
+    <div class="detail-hero" id="detail-hero-img"></div>
+    <div class="detail-title" id="detail-title"></div>
+    <div class="detail-loc" id="detail-loc"></div>
+
+    <div class="card">
+      <div class="field-row">
+        <div class="field">
+          <label>Fecha</label>
+          <input type="date" id="detail-date" onchange="dateSelected(this.value)">
+        </div>
+      </div>
+      <div class="field">
+        <label>Viajeros</label>
+        <div class="stepper">
+          <button onclick="travelersChange(-1)">−</button>
+          <div class="count" id="detail-travelers">2</div>
+          <button onclick="travelersChange(1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="price-row"><span class="label">Precio por persona</span><span id="detail-price-unit"></span></div>
+      <div class="price-row"><span class="label">Viajeros</span><span id="detail-price-travelers"></span></div>
+      <div class="price-row total"><span>Total</span><span id="detail-price-total"></span></div>
+    </div>
+
+    <button class="btn btn-block" onclick="bookingStarted()">Reservar ahora</button>
+  </div>
+</div>
+
+<!-- ============ CHECKOUT REVIEW ============ -->
+<div class="view" id="view-checkout-review">
+  <div class="detail-wrap">
+    <div class="back-link" onclick="checkoutCancelled('review_step')">← Cancelar reserva</div>
+    <div class="section-title">Revisá tu reserva</div>
+
+    <div class="card">
+      <div class="price-row"><span class="label">Experiencia</span><span id="review-tour-name"></span></div>
+      <div class="price-row"><span class="label">Fecha</span><span id="review-date"></span></div>
+      <div class="price-row"><span class="label">Viajeros</span><span id="review-travelers"></span></div>
+      <div class="price-row total"><span>Total</span><span id="review-total"></span></div>
+    </div>
+
+    <div class="card">
+      <div class="field-row">
+        <div class="field">
+          <label>Nombre completo</label>
+          <input type="text" id="traveler-name" placeholder="Nombre y apellido">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="traveler-email" placeholder="vos@email.com">
+        </div>
+        <div class="field">
+          <label>Teléfono</label>
+          <input type="tel" id="traveler-phone" placeholder="+54 9 11 1234-5678">
+        </div>
+      </div>
+      <div class="error-msg" id="traveler-error">Completá nombre y email para continuar</div>
+    </div>
+
+    <!-- Botón del experimento: Feature Experiment sobre el color -->
+    <button class="btn btn-block" id="experiment-cta-btn" onclick="checkoutReviewed()">Confirmar reserva</button>
+  </div>
+</div>
+
+<!-- ============ PAYMENT ============ -->
+<div class="view" id="view-payment">
+  <div class="detail-wrap">
+    <div class="back-link" onclick="checkoutCancelled('payment_step')">← Cancelar reserva</div>
+    <div class="section-title">Elegí cómo pagar</div>
+
+    <div class="payment-option" id="pay-card" onclick="paymentSelected('tarjeta', this)">
+      <div class="icon">💳</div><div>Tarjeta de crédito/débito</div>
+    </div>
+    <div class="payment-option" id="pay-mp" onclick="paymentSelected('billetera_digital', this)">
+      <div class="icon">📱</div><div>Billetera digital</div>
+    </div>
+    <div class="payment-option" id="pay-transfer" onclick="paymentSelected('transferencia', this)">
+      <div class="icon">🏦</div><div>Transferencia bancaria</div>
+    </div>
+
+    <button class="btn btn-block" id="pay-btn" onclick="paymentSubmitted()" disabled>Pagar <span id="pay-amount"></span></button>
+  </div>
+</div>
+
+<!-- ============ CONFIRMATION ============ -->
+<div class="view" id="view-confirmation">
+  <div class="detail-wrap" style="text-align:center; padding-top:80px;">
+    <div class="success-check">✓</div>
+    <div class="section-title">¡Reserva confirmada!</div>
+    <p style="color:var(--muted); margin:12px 0 28px;" id="confirmation-detail"></p>
+    <button class="btn" onclick="goTo('mytrips')">Ver mis viajes</button>
+  </div>
+</div>
+
+<!-- ============ MY TRIPS ============ -->
+<div class="view" id="view-mytrips">
+  <div class="nav">
+    <div class="logo" style="cursor:pointer;" onclick="goTo('landing')">Rutero<span>.</span></div>
+    <div class="nav-links">
+      <a onclick="navClick('Destinos'); goTo('landing')">Destinos</a>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <button class="icon-btn" style="background:var(--surface); border:1px solid var(--border); width:38px; height:38px; border-radius:10px; cursor:pointer;" onclick="notificationClicked()">🔔</button>
+      <div style="width:38px; height:38px; border-radius:50%; background:var(--primary); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; cursor:pointer;" onclick="profileMenuOpened()">R</div>
+    </div>
+  </div>
+  <div class="content">
+    <div class="mytrips-topbar">
+      <div class="section-title" style="margin:0;">Mis viajes</div>
+      <button class="btn-ghost btn" onclick="logoutClicked()">Cerrar sesión</button>
+    </div>
+    <div id="trips-list"></div>
+  </div>
+</div>
+
+<!-- ============ BADGE ============ -->
+<div id="amp-badge">
+  <div class="title">Amplitude Unified SDK</div>
+  <div class="row"><div class="dot" id="dot-analytics"></div><span>Analytics</span></div>
+  <div class="row"><div class="dot" id="dot-replay"></div><span>Session Replay</span></div>
+  <div class="row"><div class="dot" id="dot-engagement"></div><span>Guides & Surveys</span></div>
+  <div class="row"><div class="dot" id="dot-webexp"></div><span>Web Experiment</span></div>
+  <div class="row"><div class="dot" id="dot-featureexp"></div><span id="label-featureexp">Feature Experiment</span></div>
+</div>
+
+<script>
+/* ===================== ESTADO GLOBAL ===================== */
+var _ampReady = false;
+var _sessionReplayReady = false;
+var _engagementReady = false;
+var _webExperimentReady = false;
+var _featureExperimentReady = false;
+
+var TOURS = [
+  { name: 'Trekking Cerro Catedral', loc: 'Bariloche, Argentina', price: 45000, rating: '4.9 (312)', icon: '🏔️', color: '#2E7D5B', category: 'trekking' },
+  { name: 'Camino Inca a Machu Picchu', loc: 'Cusco, Perú', price: 180000, rating: '4.8 (890)', icon: '⛰️', color: '#C0562E', category: 'trekking' },
+  { name: 'Tour gastronómico centro histórico', loc: 'Cartagena, Colombia', price: 32000, rating: '4.7 (204)', icon: '🍽️', color: '#2B6FA8', category: 'gastronomia' },
+  { name: 'Sandboard y salares', loc: 'San Pedro de Atacama, Chile', price: 28000, rating: '4.9 (156)', icon: '🏜️', color: '#7A4FA3', category: 'aventura' },
+  { name: 'Kayak en el lago Nahuel Huapi', loc: 'Bariloche, Argentina', price: 22000, rating: '4.8 (98)', icon: '🚣', color: '#1E6F5C', category: 'aventura' },
+  { name: 'Clase de cocina peruana', loc: 'Cusco, Perú', price: 19000, rating: '4.9 (267)', icon: '👩‍🍳', color: '#E8874A', category: 'gastronomia' }
+];
+
+var currentTour = null;
+var currentDate = '';
+var currentTravelers = 2;
+var currentPaymentMethod = null;
+var lastSearchDestination = '';
+
+/* ===================== TRACK HELPER ===================== */
+function track(eventName, props) {
+  try {
+    if (window.amplitude && _ampReady) {
+      window.amplitude.track(eventName, props || {});
+      console.log('[track]', eventName, props || {});
+    } else {
+      console.warn('[track] Amplitude no está listo, evento no enviado:', eventName);
+    }
+  } catch(e) {
+    console.warn('[track] error:', e.message);
+  }
+}
+
+/* ===================== INIT AMPLITUDE (Unified SDK) ===================== */
+(function initAmplitude() {
+  try {
+    try {
+      if (window.sessionReplay && window.sessionReplay.plugin) {
+        window.amplitude.add(window.sessionReplay.plugin({ sampleRate: 1 }));
+        _sessionReplayReady = true;
+      }
+    } catch(srErr) { console.warn('[Demo] Session Replay error:', srErr.message); }
+
+    try {
+      if (window.engagement && window.engagement.plugin) {
+        window.amplitude.add(window.engagement.plugin());
+        _engagementReady = true;
+      }
+    } catch(gsErr) { console.warn('[Demo] Guides & Surveys error:', gsErr.message); }
+
+    window.amplitude.init('458dd9d688f8cf55b1df31bd22217671', {
+      fetchRemoteConfig: true,
+      autocapture: {
+        attribution: true, fileDownloads: true, formInteractions: true, pageViews: true,
+        sessions: true, elementInteractions: true, networkTracking: true, webVitals: true,
+        frustrationInteractions: true
+      }
+    });
+
+    _webExperimentReady = true; // incluido por defecto en el Unified Script
+    _ampReady = true;
+    console.log('[Demo] Amplitude Unified SDK initialized');
+  } catch(e) {
+    console.error('[Demo] Amplitude init FAILED:', e);
+  } finally {
+    updateBadge();
+  }
+})();
+
+// ===== Feature Experiment — SIEMPRE queda armado y corriendo =====
+// Experimento pre-armado sobre el color del botón "Confirmar reserva" del checkout review.
+// Tenemos Deployment Key real -> modo REMOTE (evaluación real de Amplitude).
+var EXPERIMENT_FLAG_KEY = 'checkout-confirm-button-color';
+var DEPLOYMENT_KEY = 'client-NxBG69gFBrMFlHdML7ZD0swgy8bgDkru';
+
+var FALLBACK_VARIANT = { value: 'control', payload: { buttonColor: '#1E6F5C' } };   // verde primario (original)
+var _experimentVariant = FALLBACK_VARIANT;
+var experimentClient = null;
+
+(function initFeatureExperiment() {
+  try {
+    if (!window.Experiment) {
+      console.warn('[Demo] Experiment SDK no cargó (revisar script de unpkg)');
+      updateBadge();
+      return;
+    }
+
+    if (DEPLOYMENT_KEY) {
+      experimentClient = window.Experiment.initializeWithAmplitudeAnalytics(DEPLOYMENT_KEY, {
+        fallbackVariant: FALLBACK_VARIANT
+      });
+      experimentClient.fetch().then(function () {
+        _experimentVariant = experimentClient.variant(EXPERIMENT_FLAG_KEY, FALLBACK_VARIANT);
+        _featureExperimentReady = true;
+        applyExperimentVariant();
+        updateBadge();
+      }).catch(function(err) {
+        console.warn('[Demo] Feature Experiment fetch error (usa fallback):', err.message);
+        _experimentVariant = FALLBACK_VARIANT;
+        _featureExperimentReady = true;
+        applyExperimentVariant();
+        updateBadge();
+      });
+    } else {
+      _experimentVariant = FALLBACK_VARIANT;
+      _featureExperimentReady = true;
+      applyExperimentVariant();
+      updateBadge();
+    }
+  } catch (feErr) {
+    console.warn('[Demo] Feature Experiment error (non-fatal):', feErr.message);
+    updateBadge();
+  }
+})();
+
+function applyExperimentVariant() {
+  var btn = document.getElementById('experiment-cta-btn');
+  if (btn && _experimentVariant && _experimentVariant.payload && _experimentVariant.payload.buttonColor) {
+    btn.style.background = _experimentVariant.payload.buttonColor;
+  }
+  track('Feature Flag Exposed', { flag_key: EXPERIMENT_FLAG_KEY, variant: _experimentVariant.value || 'control' });
+}
+
+function updateBadge() {
+  setDot('dot-analytics', _ampReady);
+  setDot('dot-replay', _sessionReplayReady);
+  setDot('dot-engagement', _engagementReady);
+  setDot('dot-webexp', _webExperimentReady);
+  setDot('dot-featureexp', _featureExperimentReady);
+  var feLabel = document.getElementById('label-featureexp');
+  if (feLabel) feLabel.textContent = 'Feature Experiment' + (DEPLOYMENT_KEY ? ' (remote)' : ' (local)');
+}
+function setDot(id, ok) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('on', !!ok);
+  el.classList.toggle('off', !ok);
+}
+
+/* ===================== NAVEGACIÓN ===================== */
+function goTo(viewName, isBack) {
+  document.querySelectorAll('.view').forEach(function(v) { v.classList.remove('active'); });
+  var el = document.getElementById('view-' + viewName);
+  if (el) el.classList.add('active');
+  track('Page Viewed', { page_name: viewName, is_back_navigation: !!isBack });
+  if (viewName === 'mytrips') renderTrips();
+}
+function navClick(linkName) { track('Nav Link Clicked', { link_name: linkName }); }
+function ctaClicked(ctaName) { track('CTA Clicked', { cta_name: ctaName }); }
+function scrollToSearch() { document.getElementById('search-box').scrollIntoView({ behavior: 'smooth' }); }
+
+var _searchFieldDebounce;
+function searchFieldFocused(fieldName) {
+  track('Search Field Focused', { field_name: fieldName });
+}
+function searchTravelersChanged(value) {
+  clearTimeout(_searchFieldDebounce);
+  _searchFieldDebounce = setTimeout(function() {
+    track('Search Travelers Changed', { travelers_count: parseInt(value, 10) || 1 });
+  }, 400);
+}
+
+/* ===================== LANDING ===================== */
+goTo('landing');
+
+function renderFeaturedTours() {
+  var grid = document.getElementById('featured-tours');
+  grid.innerHTML = TOURS.slice(0, 3).map(function(t, i) {
+    return '<div class="tour-card" onclick="tourCardClicked(' + i + ')">' +
+      '<div class="tour-img" style="background:' + t.color + ';">' + t.icon +
+        '<div class="tour-wishlist" onclick="event.stopPropagation(); wishlistToggled(\'' + t.name + '\', this)">🤍</div></div>' +
+      '<div class="tour-body">' +
+        '<div class="tour-name">' + t.name + '</div>' +
+        '<div class="tour-loc">' + t.loc + '</div>' +
+        '<div class="tour-rating">⭐ ' + t.rating + '</div>' +
+        '<div class="tour-price">$' + t.price.toLocaleString('es-AR') + ' <span>por persona</span></div>' +
+      '</div></div>';
+  }).join('');
+}
+renderFeaturedTours();
+
+function destinationClicked(destination) {
+  track('Destination Card Clicked', { destination: destination });
+  document.getElementById('search-destination').value = destination;
+  performSearch();
+}
+
+function tourCardClicked(index) {
+  var t = TOURS[index];
+  track('Tour Card Clicked', { tour_name: t.name, price: t.price });
+  openTourDetail(t);
+}
+
+function wishlistToggled(tourName, el) {
+  var isFav = el.textContent === '🤍';
+  el.textContent = isFav ? '❤️' : '🤍';
+  track('Wishlist Toggled', { tour_name: tourName, state: isFav ? 'added' : 'removed' });
+}
+
+/* ===================== SEARCH ===================== */
+function performSearch() {
+  var destination = document.getElementById('search-destination').value;
+  var date = document.getElementById('search-date').value;
+  var travelers = document.getElementById('search-travelers').value;
+  lastSearchDestination = destination;
+
+  track('Search Performed', { destination: destination, date: date, travelers: parseInt(travelers, 10) || 1 });
+
+  document.getElementById('search-results-title').textContent = 'Experiencias en ' + destination;
+  renderResults('todos');
+  goTo('search');
+}
+
+function renderResults(category) {
+  var list = document.getElementById('results-list');
+  var results = category === 'todos' ? TOURS : TOURS.filter(function(t){ return t.category === category; });
+
+  track('Search Results Viewed', { destination: lastSearchDestination, results_count: results.length, filter: category });
+
+  if (!results.length) {
+    list.innerHTML = '<div class="empty-state">No encontramos experiencias con ese filtro</div>';
+    track('Empty State Viewed', { context: 'search_results' });
+    return;
+  }
+
+  list.innerHTML = results.map(function(t) {
+    var idx = TOURS.indexOf(t);
+    return '<div class="result-card" onclick="tourCardClicked(' + idx + ')">' +
+      '<div class="result-img" style="background:' + t.color + ';">' + t.icon + '</div>' +
+      '<div class="result-info"><h3>' + t.name + '</h3><div class="loc">' + t.loc + '</div><div class="tour-rating">⭐ ' + t.rating + '</div></div>' +
+      '<div class="result-price-col"><div class="tour-price">$' + t.price.toLocaleString('es-AR') + '</div><div style="color:var(--muted); font-size:12px;">por persona</div></div>' +
+      '</div>';
+  }).join('');
+}
+
+function filterApplied(filterName, el) {
+  document.querySelectorAll('.filter-chip').forEach(function(c){ c.classList.remove('active'); });
+  el.classList.add('active');
+  track('Search Filter Applied', { filter_name: filterName });
+  renderResults(filterName);
+}
+
+/* ===================== TOUR DETAIL ===================== */
+function openTourDetail(tour) {
+  currentTour = tour;
+  currentDate = document.getElementById('search-date') ? document.getElementById('search-date').value : '2026-08-15';
+  currentTravelers = 2;
+
+  document.getElementById('detail-hero-img').style.background = tour.color;
+  document.getElementById('detail-hero-img').textContent = tour.icon;
+  document.getElementById('detail-title').textContent = tour.name;
+  document.getElementById('detail-loc').textContent = tour.loc + ' · ⭐ ' + tour.rating;
+  document.getElementById('detail-date').value = currentDate;
+  document.getElementById('detail-travelers').textContent = currentTravelers;
+  updateDetailPrice();
+
+  goTo('tour-detail');
+  track('Tour Detail Viewed', { tour_name: tour.name, price: tour.price });
+}
+
+function dateSelected(value) {
+  currentDate = value;
+  track('Date Selected', { tour_name: currentTour.name, date: value });
+}
+
+function travelersChange(delta) {
+  currentTravelers = Math.max(1, currentTravelers + delta);
+  document.getElementById('detail-travelers').textContent = currentTravelers;
+  updateDetailPrice();
+  track('Travelers Changed', { tour_name: currentTour.name, travelers_count: currentTravelers });
+}
+
+function updateDetailPrice() {
+  var unit = currentTour.price;
+  var total = unit * currentTravelers;
+  document.getElementById('detail-price-unit').textContent = '$' + unit.toLocaleString('es-AR');
+  document.getElementById('detail-price-travelers').textContent = 'x' + currentTravelers;
+  document.getElementById('detail-price-total').textContent = '$' + total.toLocaleString('es-AR');
+  track('Price Breakdown Viewed', { tour_name: currentTour.name, total_price: total });
+}
+
+function bookingStarted() {
+  var total = currentTour.price * currentTravelers;
+  track('Booking Started', { tour_name: currentTour.name, date: currentDate, travelers: currentTravelers, price: total });
+
+  document.getElementById('review-tour-name').textContent = currentTour.name;
+  document.getElementById('review-date').textContent = currentDate;
+  document.getElementById('review-travelers').textContent = currentTravelers;
+  document.getElementById('review-total').textContent = '$' + total.toLocaleString('es-AR');
+  goTo('checkout-review');
+}
+
+/* ===================== CHECKOUT REVIEW ===================== */
+function checkoutReviewed() {
+  var name = document.getElementById('traveler-name').value;
+  var email = document.getElementById('traveler-email').value;
+  var phone = document.getElementById('traveler-phone').value;
+
+  track('Traveler Info Entered', { has_name: !!name, has_email: !!email, has_phone: !!phone });
+
+  if (!name || !email) {
+    document.getElementById('traveler-error').style.display = 'block';
+    track('Booking Error', { step_name: 'checkout_review', error_type: 'missing_traveler_info' });
+    return;
+  }
+  document.getElementById('traveler-error').style.display = 'none';
+
+  var total = currentTour.price * currentTravelers;
+  track('Checkout Reviewed', { tour_name: currentTour.name, total_price: total });
+  track('Reservation Confirmed', { tour_name: currentTour.name, total_price: total, button_variant: _experimentVariant.value || 'control' });
+
+  document.getElementById('pay-amount').textContent = '$' + total.toLocaleString('es-AR');
+  goTo('payment');
+}
+
+function checkoutCancelled(step) {
+  track('Booking Cancelled', { step: step });
+  goTo('landing');
+}
+
+/* ===================== PAYMENT ===================== */
+function paymentSelected(method, el) {
+  currentPaymentMethod = method;
+  document.querySelectorAll('.payment-option').forEach(function(o){ o.classList.remove('selected'); });
+  el.classList.add('selected');
+  document.getElementById('pay-btn').disabled = false;
+  track('Payment Method Selected', { method: method });
+}
+
+function paymentSubmitted() {
+  var total = currentTour.price * currentTravelers;
+  track('Payment Submitted', { method: currentPaymentMethod, amount: total });
+
+  var bookingId = 'RUT-' + Math.floor(Math.random() * 900000 + 100000);
+  BOOKINGS.unshift({ tour: currentTour, date: currentDate, travelers: currentTravelers, total: total, id: bookingId });
+
+  track('Booking Completed', { booking_id: bookingId, tour_name: currentTour.name, amount: total });
+
+  document.getElementById('confirmation-detail').textContent =
+    'Reservaste "' + currentTour.name + '" para ' + currentTravelers + ' persona(s) el ' + currentDate + '. Código: ' + bookingId;
+  goTo('confirmation');
+}
+
+/* ===================== MY TRIPS ===================== */
+var BOOKINGS = [];
+
+function renderTrips() {
+  var list = document.getElementById('trips-list');
+  track('My Trips Viewed', { trips_count: BOOKINGS.length });
+  if (!BOOKINGS.length) {
+    list.innerHTML = '<div class="empty-state">Todavía no tenés viajes reservados</div>';
+    track('Empty State Viewed', { context: 'my_trips' });
+    return;
+  }
+  list.innerHTML = BOOKINGS.map(function(b, i) {
+    return '<div class="trip-item" onclick="tripItemClicked(' + i + ')">' +
+      '<div class="trip-left"><div class="trip-icon" style="background:' + b.tour.color + ';">' + b.tour.icon + '</div>' +
+      '<div><div style="font-weight:700;">' + b.tour.name + '</div><div style="color:var(--muted); font-size:13px;">' + b.date + ' · ' + b.travelers + ' viajero(s) · ' + b.id + '</div></div></div>' +
+      '<div style="font-weight:800;">$' + b.total.toLocaleString('es-AR') + '</div></div>';
+  }).join('');
+}
+
+function tripItemClicked(index) {
+  track('Trip Item Clicked', { tour_name: BOOKINGS[index].tour.name, booking_id: BOOKINGS[index].id });
+}
+
+function notificationClicked() { track('Notification Bell Clicked', {}); }
+function profileMenuOpened() { track('Profile Menu Opened', {}); }
+function logoutClicked() {
+  track('Logout Clicked', {});
+  goTo('landing');
+}
+</script>
+</body>
+</html>

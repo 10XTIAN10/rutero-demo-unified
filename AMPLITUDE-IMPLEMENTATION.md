@@ -1,0 +1,98 @@
+# Implementación de Amplitude — Rutero (demo turismo/tours)
+
+## Datos del proyecto
+
+| Campo | Valor |
+|---|---|
+| Proyecto Amplitude (API Key) | `458dd9d688f8cf55b1df31bd22217671` |
+| Repositorio GitHub | https://github.com/10XTIAN10/rutero-demo-unified |
+| URL pública (GitHub Pages) | https://10xtian10.github.io/rutero-demo-unified/ |
+| Rama / deploy | `main` (deploy directo desde raíz, GitHub Pages) |
+
+## SDK utilizado
+**Unified Script** (CDN, sin bundler) — API Key: `458dd9d6...`
+
+Instalación en el `<head>`, en este orden:
+```html
+<script src="https://cdn.amplitude.com/script/API_KEY.js"></script>
+<script src="https://cdn.amplitude.com/script/API_KEY.engagement.js"></script>
+<script src="https://unpkg.com/@amplitude/experiment-js-client@1.21.3/dist/experiment.umd.js"></script>
+```
+
+## Productos activos
+
+| Producto | Estado | Cómo está implementado |
+|---|---|---|
+| Analytics | ✅ Activo | Unified Script + `autocapture` completo |
+| Session Replay | ✅ Activo | `window.amplitude.add(window.sessionReplay.plugin({ sampleRate: 1 }))`, antes de `init()` |
+| Guides & Surveys | ✅ Activo (habilitado por el usuario en el proyecto) | Script `API_KEY.engagement.js` + `window.amplitude.add(window.engagement.plugin())`. Falta crear la guía/encuesta en sí desde Amplitude |
+| Web Experiment | ✅ Activo | Incluido por defecto en el Unified Script, sin snippet anti-flicker adicional |
+| Feature Experiment | ✅ Activo — **modo REMOTE** (evaluación real de Amplitude) | Bundle UMD standalone `@amplitude/experiment-js-client@1.21.3` (expone `window.Experiment`) + `Experiment.initializeWithAmplitudeAnalytics()` con Deployment Key real |
+
+## Experimento pre-armado (Feature Experiment)
+- **Flujo/botón**: "Confirmar reserva" en el paso de revisión del checkout (Checkout Review)
+- **Tipo de cambio**: color del botón
+- **Flag key**: `checkout-confirm-button-color`
+- **Deployment Key usada**: `client-NxBG69gFBrMFlHdML7ZD0swgy8bgDkru` (validada en vivo antes de implementar: `GET https://api.lab.amplitude.com/sdk/v2/vardata` con `Authorization: Api-Key ...` devolvió `200 {}` — key correcta, sin flags creados todavía)
+- **Modo actual**: **REMOTE** — `experiment.fetch()` real contra Amplitude. Como todavía no existe el flag `checkout-confirm-button-color` en el proyecto, `variant()` devuelve el `fallbackVariant` (`control`, color verde `#1E6F5C`, el color original del botón) hasta que se cree el flag
+- El evento `Feature Flag Exposed` (con `flag_key` y `variant`) se manda a Amplitude Analytics en cada carga, para poder ver en el proyecto qué variante recibió cada sesión
+
+### Cómo activar el experimento de verdad (crear las variantes en Amplitude)
+1. Ir a **Amplitude → Experiment → Feature Flags** y crear un flag nuevo con key **exacto** `checkout-confirm-button-color`
+2. Crear dos variantes:
+   - `control` → payload `{ "buttonColor": "#1E6F5C" }` (verde original)
+   - `treatment` → payload `{ "buttonColor": "#E8874A" }` (naranja, el acento de la marca) — o cualquier otro color que se quiera testear
+3. Asociar el flag a la deployment cuya key es `client-NxBG69gFBrMFlHdML7ZD0swgy8bgDkru`
+4. Activar el flag (Start/Resume) y definir el rollout (ej: 50/50)
+5. Recargar la demo — a partir de ahí `experiment.fetch()` trae la asignación real por usuario, sin tocar el código de `index.html`
+
+## Cómo activar Guides & Surveys
+El usuario indicó que Guides & Surveys ya está habilitado en el proyecto. El plugin (`window.engagement.plugin()`) ya está corriendo en la demo. Para ver contenido real:
+1. **Amplitude → Guides & Surveys → Create Guide/Survey**
+2. Definir el targeting (ej: mostrar en la vista "Mis viajes" para usuarios con al menos 1 reserva)
+3. Publicar — no requiere ningún cambio de código en `index.html`
+
+## Eventos trackeados (31 eventos)
+
+| Evento | Cuándo se dispara | Propiedades |
+|---|---|---|
+| `Page Viewed` | Cada cambio de vista (landing, search, tour-detail, checkout-review, payment, confirmation, mytrips) | `page_name`, `is_back_navigation` |
+| `Nav Link Clicked` | Click en links del nav | `link_name` |
+| `CTA Clicked` | Click en botones de call-to-action (nav, buscar) | `cta_name` |
+| `Destination Card Clicked` | Click en una tarjeta de destino popular de la landing | `destination` |
+| `Wishlist Toggled` | Click en el corazón de favoritos de una tarjeta de tour | `tour_name`, `state` |
+| `Tour Card Clicked` | Click en una tarjeta de tour (landing o resultados) | `tour_name`, `price` |
+| `Search Field Focused` | Foco en cualquier campo del buscador del hero | `field_name` |
+| `Search Travelers Changed` | 400ms después de cambiar el número de viajeros en el buscador del hero | `travelers_count` |
+| `Search Performed` | Al tocar "Buscar" en el hero | `destination`, `date`, `travelers` |
+| `Search Results Viewed` | Al renderizar la lista de resultados | `destination`, `results_count`, `filter` |
+| `Search Filter Applied` | Click en un chip de filtro (Trekking, Gastronomía, Aventura, Todos) | `filter_name` |
+| `Empty State Viewed` | Si un filtro no devuelve resultados, o "Mis viajes" está vacío | `context` |
+| `Tour Detail Viewed` | Al abrir el detalle de un tour | `tour_name`, `price` |
+| `Date Selected` | Al cambiar la fecha en el detalle del tour | `tour_name`, `date` |
+| `Travelers Changed` | Al usar el stepper +/− de viajeros en el detalle | `tour_name`, `travelers_count` |
+| `Price Breakdown Viewed` | Cada vez que se recalcula el precio total en el detalle | `tour_name`, `total_price` |
+| `Booking Started` | Al tocar "Reservar ahora" en el detalle del tour | `tour_name`, `date`, `travelers`, `price` |
+| `Traveler Info Entered` | Al tocar "Confirmar reserva" (se valida el formulario) | `has_name`, `has_email`, `has_phone` |
+| `Booking Error` | Si falta nombre o email al confirmar | `step_name`, `error_type` |
+| `Checkout Reviewed` | Al validar correctamente los datos del viajero | `tour_name`, `total_price` |
+| `Reservation Confirmed` | Al confirmar la reserva y pasar a pago (botón del experimento) | `tour_name`, `total_price`, `button_variant` |
+| `Feature Flag Exposed` | Al resolverse la variante del experimento del botón de confirmar reserva | `flag_key`, `variant` |
+| `Booking Cancelled` | Al cancelar en el paso de revisión o de pago | `step` |
+| `Payment Method Selected` | Al elegir un método de pago | `method` |
+| `Payment Submitted` | Al tocar "Pagar" | `method`, `amount` |
+| `Booking Completed` | Inmediatamente después de un pago simulado exitoso | `booking_id`, `tour_name`, `amount` |
+| `My Trips Viewed` | Al entrar a la sección "Mis viajes" | `trips_count` |
+| `Trip Item Clicked` | Click en una reserva puntual dentro de "Mis viajes" | `tour_name`, `booking_id` |
+| `Notification Bell Clicked` | Click en el ícono de notificaciones | — |
+| `Profile Menu Opened` | Click en el avatar | — |
+| `Logout Clicked` | Al tocar "Cerrar sesión" | — |
+
+## Estructura de la web
+
+- **Landing**: hero con buscador (destino, fecha, viajeros), destinos populares, experiencias destacadas, stats de social proof
+- **Búsqueda y reserva** (flujo profundo, 5 pasos): resultados de búsqueda con filtros → detalle del tour (fecha + viajeros) → revisión del checkout (datos del viajero + botón del experimento) → selección de método de pago → confirmación
+- **Mis viajes**: dashboard post-reserva con el listado de reservas hechas en la sesión
+
+## Nota sobre esta demo
+Este `index.html` fue generado con la skill `amplitude-demo-generator-unified`, usando un proyecto real de Amplitude del usuario y una Deployment Key real de Feature Experiment (validada en vivo contra el endpoint oficial antes de usarla). El experimento corre en modo REMOTE real — hasta que se cree el flag en Amplitude, `variant()` devuelve el fallback documentado oficialmente (`control`), sin que esto implique ningún error.
