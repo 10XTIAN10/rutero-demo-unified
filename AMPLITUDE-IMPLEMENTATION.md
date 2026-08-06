@@ -52,11 +52,61 @@ El usuario indicó que Guides & Surveys ya está habilitado en el proyecto. El p
 2. Definir el targeting (ej: mostrar en la vista "Mis viajes" para usuarios con al menos 1 reserva)
 3. Publicar — no requiere ningún cambio de código en `index.html`
 
-## Eventos trackeados (31 eventos)
+## Header persistente + selector de idioma/moneda
+
+Desde agosto 2026 hay un único `<header>` fuera de las vistas (antes vivía duplicado
+dentro de landing/search/mytrips), así que queda visible y sticky en las 7 páginas,
+incluido el flujo de checkout.
+
+- **Selector combinado de idioma y moneda**: 2 idiomas (Español/English) + 2 monedas
+  (ARS/USD), en un único dropdown (`#locale-switcher`), igual al patrón de tur.com/es.
+  El ícono (`#locale-currency-icon`, 🌐) es un nodo **estático que nunca se re-renderiza**
+  (a diferencia del resto de la UI, que se reescribe con `innerHTML`), así que queda
+  disponible como target estable para Web Experiment / Feature Experiment por selector
+  CSS si más adelante se quiere correr un experimento sobre ese control.
+- La conversión de moneda es solo de **display** (`formatPrice()`, tasa fija
+  `FX_ARS_PER_USD = 1000`). Los valores numéricos que se mandan a Amplitude
+  (`amount`, `total_price`, etc.) siguen siempre en ARS — no cambian según el idioma
+  de la sesión, para no fragmentar los datos entre monedas en los charts.
+- El idioma/moneda elegido se persiste en `localStorage` (`rutero_locale`) y se refleja
+  en Amplitude como **user properties** `language` y `currency` (vía `Identify`), no
+  como propiedad de cada evento — así cualquier chart/cohort existente puede filtrar
+  por idioma sin tocar el schema de eventos.
+
+## URLs reales por página (routing con History API)
+
+Cada vista ahora tiene una URL propia y navegable (antes todo vivía en `/` con vistas
+togleadas por CSS, sin cambiar la URL):
+
+| Página | URL |
+|---|---|
+| Landing | `/` |
+| Resultados de búsqueda | `/buscar?destino=<nombre>` |
+| Detalle de tour | `/tour/<slug>` |
+| Revisión de checkout | `/tour/<slug>/checkout` |
+| Pago | `/tour/<slug>/checkout/pago` |
+| Confirmación | `/tour/<slug>/checkout/confirmacion` |
+| Mis viajes | `/mis-viajes` |
+
+Implementado con `history.pushState`/`popstate` (sin recargar la página). Como GitHub
+Pages no tiene rewrites de servidor, se agregó `404.html` con la técnica
+[spa-github-pages](https://github.com/rafgraph/spa-github-pages): cualquier URL directa
+o refrescada (ej. compartir un link a `/tour/trekking-cerro-catedral/checkout`) rebota
+por `404.html`, que reescribe la URL y redirige a `index.html`, el cual la restaura vía
+`history.replaceState` antes de que arranque el router. Si el slug del tour no existe o
+se entra directo a `/confirmacion` sin haber pagado en esa sesión, la app cae a una
+vista de fallback razonable y corrige la URL para que coincida con lo que se ve.
+
+Efecto secundario positivo: como ahora la URL cambia de verdad en cada navegación, el
+`pageViews` de `autocapture` (ya estaba habilitado) empieza a capturar datos reales de
+navegación además del evento manual `Page Viewed` — antes, al no cambiar nunca la URL,
+prácticamente no tenía nada que capturar.
+
+## Eventos trackeados (33 eventos)
 
 | Evento | Cuándo se dispara | Propiedades |
 |---|---|---|
-| `Page Viewed` | Cada cambio de vista (landing, search, tour-detail, checkout-review, payment, confirmation, mytrips) | `page_name`, `is_back_navigation` |
+| `Page Viewed` | Cada cambio de vista (landing, search, tour-detail, checkout-review, payment, confirmation, mytrips) | `page_name`, `is_back_navigation`, `page_path` |
 | `Nav Link Clicked` | Click en links del nav | `link_name` |
 | `CTA Clicked` | Click en botones de call-to-action (nav, buscar) | `cta_name` |
 | `Destination Card Clicked` | Click en una tarjeta de destino popular de la landing | `destination` |
@@ -87,6 +137,15 @@ El usuario indicó que Guides & Surveys ya está habilitado en el proyecto. El p
 | `Notification Bell Clicked` | Click en el ícono de notificaciones | — |
 | `Profile Menu Opened` | Click en el avatar | — |
 | `Logout Clicked` | Al tocar "Cerrar sesión" | — |
+| `Locale Selector Opened` | Al abrir el dropdown de idioma/moneda del header | `language`, `currency` (valores antes del cambio) |
+| `Locale Changed` | Al elegir un idioma o moneda en el dropdown | `language`, `currency` (valores nuevos) |
+
+## User properties
+
+| Propiedad | Cuándo se setea | Valores posibles |
+|---|---|---|
+| `language` | Al bootear la app y cada vez que cambia en el selector | `es`, `en` |
+| `currency` | Al bootear la app y cada vez que cambia en el selector | `ARS`, `USD` |
 
 ## Estructura de la web
 
