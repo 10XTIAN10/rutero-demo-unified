@@ -25,7 +25,7 @@ Instalación en el `<head>`, en este orden:
 |---|---|---|
 | Analytics | ✅ Activo | Unified Script + `autocapture` completo |
 | Session Replay | ✅ Activo | `window.amplitude.add(window.sessionReplay.plugin({ sampleRate: 1 }))`, antes de `init()` |
-| Guides & Surveys | ✅ Activo (habilitado por el usuario en el proyecto) | Script `API_KEY.engagement.js` + `window.amplitude.add(window.engagement.plugin())`. Falta crear la guía/encuesta en sí desde Amplitude |
+| Guides & Surveys | ✅ Activo (habilitado por el usuario en el proyecto) | Script `API_KEY.engagement.js` + `window.amplitude.add(window.engagement.plugin({ locale: LOCALE.lang }))`, con el idioma de la URL (`es`/`en`). Ver «Idioma en Guides & Surveys» |
 | Web Experiment | ✅ Activo | Incluido por defecto en el Unified Script, sin snippet anti-flicker adicional |
 | Feature Experiment | ✅ Activo — **modo REMOTE** (evaluación real de Amplitude) | Bundle UMD standalone `@amplitude/experiment-js-client@1.21.3` (expone `window.Experiment`) + `Experiment.initializeWithAmplitudeAnalytics()` con Deployment Key real |
 
@@ -68,10 +68,46 @@ incluido el flujo de checkout.
   `FX_ARS_PER_USD = 1000`). Los valores numéricos que se mandan a Amplitude
   (`amount`, `total_price`, etc.) siguen siempre en ARS — no cambian según el idioma
   de la sesión, para no fragmentar los datos entre monedas en los charts.
-- El idioma/moneda elegido se persiste en `localStorage` (`rutero_locale`) y se refleja
-  en Amplitude como **user properties** `language` y `currency` (vía `Identify`), no
-  como propiedad de cada evento — así cualquier chart/cohort existente puede filtrar
-  por idioma sin tocar el schema de eventos.
+- **El idioma vive en la URL** (`/es/…`, `/en/…`, ver «Idioma en la URL»). Solo la
+  moneda se persiste en `localStorage` (`rutero_locale`). Ambos se reflejan en Amplitude
+  como **user properties** `language` y `currency` (vía `Identify`), no como propiedad de
+  cada evento — así cualquier chart/cohort existente puede filtrar por idioma sin tocar
+  el schema de eventos.
+
+## Idioma en la URL (`/es/`, `/en/`)
+
+Desde diciembre 2026 todas las URLs llevan el prefijo de idioma, y **la URL es la fuente
+de verdad del idioma**:
+
+- Sin prefijo → se normaliza a **`/es/`** (default) con `history.replaceState`, en un
+  script del `<head>` que corre **antes** de cargar Amplitude, así autocapture, Session
+  Replay y Guides & Surveys ya registran la URL final (`/rutero-demo-unified/es/`).
+  Los links viejos sin idioma (ej. `/tour/<slug>`) siguen funcionando y caen en `/es/`.
+- Cambiar el idioma en el selector hace `pushState` a la misma página con el otro prefijo
+  (`/es/buscar?destino=Cusco` → `/en/buscar?destino=Cusco`). Cambiar solo la moneda no
+  toca la URL.
+- Back/forward que cruza de `/en/` a `/es/` cambia el idioma de la UI, la user property
+  `language` y el locale de G&S (sin disparar `Locale Changed`, que queda reservado para
+  la acción del usuario en el selector).
+- Los slugs no se traducen (`/en/buscar`, `/en/mis-viajes`): solo cambia el prefijo, así
+  `page_path` es comparable entre idiomas quitando los primeros 3 caracteres.
+- `404.html` no cambió: `/rutero-demo-unified/en/tour/x` rebota igual que antes.
+
+## Idioma en Guides & Surveys
+
+- **Al iniciar**: `engagement.plugin({ locale: LOCALE.lang })` con el idioma de la URL
+  (`es` o `en`), según la doc de localización de G&S.
+- **Al cambiar de idioma sin recargar**: `engagement.updateLanguage(lang)`. Es un método
+  del SDK de G&S (bundle `engagement-browser`) que no figura en la doc pública: actualiza
+  el locale y recarga las guías/encuestas con la traducción nueva. Está envuelto en
+  `try/catch` y chequea que exista, así que si Amplitude lo cambia la demo no se rompe
+  (en el peor caso, el idioma nuevo de G&S se aplica al recargar la página).
+- Códigos: se usan `es` y `en`. El SDK los matchea directo contra los idiomas del
+  proyecto, y un código regional (ej. `es-AR`) cae a su idioma base.
+- **Requisito en Amplitude**: Project Settings › Guides and Surveys › Localization,
+  habilitar la localización y agregar **Spanish** e **English**. Después, traducir cada
+  guía/encuesta (o usar la traducción automática). Sin eso G&S muestra el idioma default
+  del proyecto según el fallback configurado.
 
 ## URLs reales por página (routing con History API)
 
@@ -80,13 +116,15 @@ togleadas por CSS, sin cambiar la URL):
 
 | Página | URL |
 |---|---|
-| Landing | `/` |
-| Resultados de búsqueda | `/buscar?destino=<nombre>` |
-| Detalle de tour | `/tour/<slug>` |
-| Revisión de checkout | `/tour/<slug>/checkout` |
-| Pago | `/tour/<slug>/checkout/pago` |
-| Confirmación | `/tour/<slug>/checkout/confirmacion` |
-| Mis viajes | `/mis-viajes` |
+| Landing | `/<lang>/` |
+| Resultados de búsqueda | `/<lang>/buscar?destino=<nombre>` |
+| Detalle de tour | `/<lang>/tour/<slug>` |
+| Revisión de checkout | `/<lang>/tour/<slug>/checkout` |
+| Pago | `/<lang>/tour/<slug>/checkout/pago` |
+| Confirmación | `/<lang>/tour/<slug>/checkout/confirmacion` |
+| Mis viajes | `/<lang>/mis-viajes` |
+
+`<lang>` = `es` (default) o `en`.
 
 Implementado con `history.pushState`/`popstate` (sin recargar la página). Como GitHub
 Pages no tiene rewrites de servidor, se agregó `404.html` con la técnica
@@ -106,7 +144,7 @@ prácticamente no tenía nada que capturar.
 
 | Evento | Cuándo se dispara | Propiedades |
 |---|---|---|
-| `Page Viewed` | Cada cambio de vista (landing, search, tour-detail, checkout-review, payment, confirmation, mytrips) | `page_name`, `is_back_navigation`, `page_path` |
+| `Page Viewed` | Cada cambio de vista (landing, search, tour-detail, checkout-review, payment, confirmation, mytrips) | `page_name`, `is_back_navigation`, `page_path` (incluye el prefijo `/es/` o `/en/`) |
 | `Nav Link Clicked` | Click en links del nav | `link_name` |
 | `CTA Clicked` | Click en botones de call-to-action (nav, buscar) | `cta_name` |
 | `Destination Card Clicked` | Click en una tarjeta de destino popular de la landing | `destination` |
@@ -144,7 +182,7 @@ prácticamente no tenía nada que capturar.
 
 | Propiedad | Cuándo se setea | Valores posibles |
 |---|---|---|
-| `language` | Al bootear la app y cada vez que cambia en el selector | `es`, `en` |
+| `language` | Al bootear la app y cada vez que cambia el idioma (selector o back/forward entre `/es/` y `/en/`) | `es`, `en` |
 | `currency` | Al bootear la app y cada vez que cambia en el selector | `ARS`, `USD` |
 
 ## Estructura de la web

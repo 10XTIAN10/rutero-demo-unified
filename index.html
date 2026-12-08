@@ -28,6 +28,30 @@
   })(window.location);
 </script>
 
+<!-- 0c. Idioma en la URL (/es/, /en/). La URL es la fuente de verdad del idioma.
+     Si la URL no trae prefijo de idioma, se normaliza a /es/ (default) ANTES de que
+     cargue Amplitude, así autocapture, Session Replay y Guides & Surveys ya ven la URL final. -->
+<script>
+  var SUPPORTED_LANGS = ['es', 'en'];
+  var DEFAULT_LANG = 'es';
+  function splitLangFromPath(pathname) {
+    var rest = pathname;
+    if (BASE_PATH && rest.indexOf(BASE_PATH) === 0) rest = rest.slice(BASE_PATH.length);
+    var seg = rest.split('/')[1] || '';
+    if (SUPPORTED_LANGS.indexOf(seg) !== -1) {
+      return { lang: seg, rest: rest.slice(seg.length + 1) || '/' };
+    }
+    return { lang: null, rest: rest || '/' };
+  }
+  var URL_LANG = (function (l) {
+    var parsed = splitLangFromPath(l.pathname);
+    if (parsed.lang) return parsed.lang;
+    var rest = parsed.rest === '/' ? '/' : parsed.rest;
+    window.history.replaceState(null, null, BASE_PATH + '/' + DEFAULT_LANG + rest + l.search + l.hash);
+    return DEFAULT_LANG;
+  })(window.location);
+</script>
+
 <!-- 1. Unified Script — incluye Analytics + Web Experiment por defecto -->
 <script src="https://cdn.amplitude.com/script/458dd9d688f8cf55b1df31bd22217671.js"></script>
 
@@ -487,12 +511,14 @@ var currentView = 'landing';
 
 /* ===================== IDIOMA + MONEDA ===================== */
 var FX_ARS_PER_USD = 1000;
-var LOCALE = { lang: 'es', currency: 'ARS' };
+// El idioma sale SIEMPRE de la URL (/es/ o /en/, ver script 0c del <head>).
+// localStorage solo recuerda la moneda.
+var LOCALE = { lang: URL_LANG, currency: 'ARS' };
 (function restoreLocale() {
   try {
     var saved = JSON.parse(localStorage.getItem('rutero_locale') || 'null');
-    if (saved && (saved.lang === 'es' || saved.lang === 'en') && (saved.currency === 'ARS' || saved.currency === 'USD')) {
-      LOCALE = saved;
+    if (saved && (saved.currency === 'ARS' || saved.currency === 'USD')) {
+      LOCALE.currency = saved.currency;
     }
   } catch (e) { /* localStorage no disponible, seguimos con default */ }
 })();
@@ -634,7 +660,9 @@ function setLocaleUserProperties() {
 
     try {
       if (window.engagement && window.engagement.plugin) {
-        window.amplitude.add(window.engagement.plugin());
+        // locale = idioma de la URL (es / en). G&S muestra la traducción que corresponde
+        // (los idiomas tienen que estar habilitados en Project Settings > Guides and Surveys).
+        window.amplitude.add(window.engagement.plugin({ locale: LOCALE.lang }));
         _engagementReady = true;
       }
     } catch (gsErr) { console.warn('[Demo] Guides & Surveys error:', gsErr.message); }
@@ -730,13 +758,13 @@ function setDot(id, ok) {
 }
 
 /* ===================== ROUTING (URLs reales vía History API) ===================== */
-function withBase(path) {
-  return path === '/' ? BASE_PATH + '/' : BASE_PATH + path;
+// Todas las URLs llevan el prefijo de idioma: BASE_PATH + '/es' | '/en' + path
+function withBase(path, lang) {
+  var prefix = BASE_PATH + '/' + (lang || LOCALE.lang);
+  return path === '/' ? prefix + '/' : prefix + path;
 }
 function stripBase(pathname) {
-  if (BASE_PATH && pathname.indexOf(BASE_PATH) === 0) pathname = pathname.slice(BASE_PATH.length);
-  if (!pathname) pathname = '/';
-  return pathname;
+  return splitLangFromPath(pathname).rest;
 }
 function tourPath(tour) { return tour ? '/tour/' + tour.slug : '/'; }
 function checkoutPath(tour) { return tour ? tourPath(tour) + '/checkout' : '/'; }
@@ -782,6 +810,14 @@ window.addEventListener('popstate', function () {
 });
 
 function routeFromLocation(isBack) {
+  // Back/forward puede cruzar de /en/ a /es/ (o al revés): el idioma sigue a la URL.
+  var urlLang = splitLangFromPath(location.pathname).lang;
+  if (!urlLang) {
+    urlLang = LOCALE.lang;
+    history.replaceState(history.state, '', withBase(stripBase(location.pathname), urlLang) + location.search + location.hash);
+  }
+  if (urlLang !== LOCALE.lang) setLanguage(urlLang);
+
   var path = stripBase(location.pathname);
   var parts = path.split('/').filter(Boolean);
 
@@ -879,17 +915,57 @@ document.addEventListener('click', function (e) {
 
 function selectLocale(lang, currency, e) {
   if (e) e.stopPropagation();
+  var langChanged = lang !== LOCALE.lang;
   LOCALE = { lang: lang, currency: currency };
-  try { localStorage.setItem('rutero_locale', JSON.stringify(LOCALE)); } catch (err) { /* no-op */ }
+  try { localStorage.setItem('rutero_locale', JSON.stringify({ currency: currency })); } catch (err) { /* no-op */ }
+
+  // Cambio de idioma = cambio de URL (/es/... <-> /en/...), misma página.
+  if (langChanged) {
+    var target = withBase(stripBase(location.pathname), lang) + location.search + location.hash;
+    history.pushState({ view: currentView }, '', target);
+  }
+
   applyLocale();
   refreshDynamicContent();
   setLocaleUserProperties();
+  if (langChanged) updateGuidesSurveysLanguage(lang);
   var sw = document.getElementById('locale-switcher');
   if (sw) sw.classList.remove('open');
   track('Locale Changed', { language: lang, currency: currency });
 }
 
+// Cambio de idioma que viene de la URL (back/forward): no es una acción del usuario
+// en el selector, así que no se trackea Locale Changed, pero sí se actualizan UI,
+// user property y Guides & Surveys.
+function setLanguage(lang) {
+  LOCALE.lang = lang;
+  applyLocale();
+  refreshDynamicContent();
+  setLocaleUserProperties();
+  updateGuidesSurveysLanguage(lang);
+}
+
+// Guides & Surveys toma el locale al iniciar (plugin({ locale })). Para cambiarlo en
+// caliente el SDK expone engagement.updateLanguage(locale), que actualiza el locale
+// y recarga las guías/encuestas con la traducción nueva sin recargar la página.
+function updateGuidesSurveysLanguage(lang) {
+  try {
+    if (window.engagement && typeof window.engagement.updateLanguage === 'function') {
+      var p = window.engagement.updateLanguage(lang);
+      if (p && p.catch) p.catch(function (err) { console.warn('[G&S] updateLanguage error:', err && err.message); });
+      console.log('[G&S] locale ->', lang);
+    } else {
+      console.warn('[G&S] engagement.updateLanguage no disponible');
+    }
+  } catch (err) {
+    console.warn('[G&S] updateLanguage error:', err.message);
+  }
+}
+
 function refreshDynamicContent() {
+  if (lastSearchDestination) {
+    document.getElementById('search-results-title').textContent = t('search.resultsTitle', { destino: lastSearchDestination });
+  }
   renderFeaturedTours();
   renderResults(currentFilter, true);
   renderTrips(true);
