@@ -6,47 +6,16 @@
 <title>Rutero — Descarga nuestra app</title>
 
 <!--
-  Landing "Descarga nuestra app" — base del Web Experiment `landing-descarga-app`.
-  - Lo que está en este archivo es la VERSIÓN A (control).
-  - La VERSIÓN B vive en Amplitude (Custom Code de la variante); copia en
-    /web-experiments/landing-app/version-b.js. Reemplaza todo #app-landing.
-  - Los eventos NO dependen de la versión: se disparan desde este archivo por
-    delegación sobre [data-app-store], así las dos versiones mandan exactamente
-    los mismos eventos con las mismas propiedades:
-      · Page Viewed  { page_name: 'app-download', is_back_navigation: false, page_path }
-      · CTA Clicked  { cta_name: 'app_download_ios' | 'app_download_android' }
+  Landing "Descarga nuestra app" — VERSIÓN A (control) del Web Experiment `landing-descarga-app`.
+  La VERSIÓN B es otra página alojada: /es/app/b/ (Amplitude redirige ahí a la mitad de los usuarios).
+  Tracking compartido en landing.js (mismos eventos en las dos versiones).
 -->
 
 <!-- Unified Script (Analytics + Session Replay + Web Experiment) + Guides & Surveys -->
 <script src="https://cdn.amplitude.com/script/458dd9d688f8cf55b1df31bd22217671.js"></script>
 <script src="https://cdn.amplitude.com/script/458dd9d688f8cf55b1df31bd22217671.engagement.js"></script>
-<!-- init inline inmediatamente después del script, para que el loader no se auto-inicialice -->
-<script>
-  var _ampReady = false;
-  (function () {
-    try {
-      if (window.sessionReplay && window.sessionReplay.plugin) {
-        window.amplitude.add(window.sessionReplay.plugin({ sampleRate: 1 }));
-      }
-    } catch (e) { console.warn('[app-landing] Session Replay:', e.message); }
-    try {
-      if (window.engagement && window.engagement.plugin) {
-        window.amplitude.add(window.engagement.plugin({ locale: 'es' }));
-      }
-    } catch (e) { console.warn('[app-landing] G&S:', e.message); }
-    try {
-      window.amplitude.init('458dd9d688f8cf55b1df31bd22217671', {
-        fetchRemoteConfig: true,
-        autocapture: {
-          attribution: true, fileDownloads: true, formInteractions: true, pageViews: true,
-          sessions: true, elementInteractions: true, networkTracking: true, webVitals: true,
-          frustrationInteractions: true
-        }
-      });
-      _ampReady = true;
-    } catch (e) { console.error('[app-landing] Amplitude init FAILED:', e); }
-  })();
-</script>
+<!-- init + eventos (síncrono, inmediatamente después del Unified Script) -->
+<script src="/rutero-demo-unified/es/app/landing.js"></script>
 
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -121,37 +90,5 @@
   </div>
 </main>
 
-<script>
-  /* ===== Eventos — idénticos en las dos versiones ===== */
-  var APP_STORE_URL = 'https://www.google.com';
-
-  function track(eventName, props) {
-    try {
-      if (window.amplitude && _ampReady) {
-        console.log('[track]', eventName, props || {});
-        return window.amplitude.track(eventName, props || {});
-      }
-    } catch (e) { console.warn('[track] error:', e.message); }
-    return null;
-  }
-
-  track('Page Viewed', { page_name: 'app-download', is_back_navigation: false, page_path: location.pathname });
-
-  // Delegación: sirve para la versión A (HTML de este archivo) y para la versión B
-  // (HTML inyectado por el Web Experiment), mientras los botones tengan data-app-store.
-  document.addEventListener('click', function (ev) {
-    var btn = ev.target.closest && ev.target.closest('[data-app-store]');
-    if (!btn) return;
-    ev.preventDefault();
-    var store = btn.getAttribute('data-app-store'); // 'ios' | 'android'
-    var go = function () { window.location.href = APP_STORE_URL; };
-    var res = track('CTA Clicked', { cta_name: 'app_download_' + store });
-    // Esperamos a que el evento salga antes de redirigir (máx. 1 s)
-    var done = false;
-    var once = function () { if (!done) { done = true; go(); } };
-    setTimeout(once, 1000);
-    if (res && res.promise) { res.promise.then(once, once); } else { once(); }
-  });
-</script>
 </body>
 </html>

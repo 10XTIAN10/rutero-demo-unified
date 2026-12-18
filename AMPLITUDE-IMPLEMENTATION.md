@@ -196,15 +196,20 @@ Este `index.html` fue generado con la skill `amplitude-demo-generator-unified`, 
 
 ## Landing «Descarga nuestra app» + Web Experiment `landing-descarga-app` (dic 2026)
 
-- **URL**: `/es/app/` (archivo estático `es/app/index.html`, fuera del SPA — GitHub Pages lo sirve directo).
-- **Versión A (control)**: el HTML del archivo (estilo Rutero, crema/verde, texto + mockup de teléfono, botones App Store / Google Play).
-- **Versión B (variante `version-b`)**: vive en Amplitude como Custom Code de la variante; copia en
-  `web-experiments/landing-app/version-b.js`. Reemplaza todo `#app-landing` por un diseño distinto
-  (fondo oscuro, tipografía serif, botones «Tengo iPhone» / «Tengo Android»). Oculta la A por CSS
-  apenas corre para que no parpadee.
-- **Eventos (los mismos en A y B, sin eventos nuevos)** — se disparan desde `es/app/index.html` por
-  delegación sobre `[data-app-store]`, así la variante no trae tracking propio:
-  - `Page Viewed` `{ page_name: 'app-download', is_back_navigation: false, page_path }` al cargar
-  - `CTA Clicked` `{ cta_name: 'app_download_ios' | 'app_download_android' }` al tocar un botón; espera
-    a que el evento salga (máx. 1 s) y redirige a https://www.google.com
+Test de redirección (split URL): las dos versiones son páginas alojadas en este repo.
+
+| Versión | Variante en Amplitude | URL | Archivo |
+|---|---|---|---|
+| A | `control` (sin cambios) | `/es/app/` | `es/app/index.html` — estilo Rutero, crema/verde, texto + mockup de teléfono, botones App Store / Google Play |
+| B | `version-b` (acción **URL Redirect**) | `/es/app/b/` | `es/app/b/index.html` — fondo oscuro, serif, botones «Tengo iPhone» / «Tengo Android» |
+
+- La URL de entrada del experimento es `/es/app/`: a la mitad de los usuarios Amplitude los redirige a `/es/app/b/`.
+  Quien entra directo a `/es/app/b/` no queda en el experimento.
+- Son archivos estáticos fuera del SPA (GitHub Pages los sirve directo).
+- **Eventos (los mismos en A y B, sin eventos nuevos)** — los manda `es/app/landing.js`, que cargan las dos páginas
+  justo después del Unified Script (también hace el `init`). Los botones sólo llevan `data-app-store="ios|android"`:
+  - `Page Viewed` `{ page_name: 'app-download', is_back_navigation: false, page_path }` al cargar (`page_path` = `/es/app/` o `/es/app/b/`)
+  - `CTA Clicked` `{ cta_name: 'app_download_ios' | 'app_download_android' }` al tocar un botón; espera a que el
+    evento salga (máx. 1 s) y redirige a https://www.google.com
   - La versión que vio cada usuario la registra el propio Web Experiment (`$impression` / user property del experimento).
+- Métrica principal del experimento: «Descarga app - CTA Clicked (iOS o Android)» (`lwnye6a9`), usuarios únicos.
