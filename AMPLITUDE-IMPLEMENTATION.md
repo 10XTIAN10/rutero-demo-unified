@@ -193,3 +193,18 @@ prácticamente no tenía nada que capturar.
 
 ## Nota sobre esta demo
 Este `index.html` fue generado con la skill `amplitude-demo-generator-unified`, usando un proyecto real de Amplitude del usuario y una Deployment Key real de Feature Experiment (validada en vivo contra el endpoint oficial antes de usarla). El experimento corre en modo REMOTE real — hasta que se cree el flag en Amplitude, `variant()` devuelve el fallback documentado oficialmente (`control`), sin que esto implique ningún error.
+
+## Landing «Descarga nuestra app» + Web Experiment `landing-descarga-app` (dic 2026)
+
+- **URL**: `/es/app/` (archivo estático `es/app/index.html`, fuera del SPA — GitHub Pages lo sirve directo).
+- **Versión A (control)**: el HTML del archivo (estilo Rutero, crema/verde, texto + mockup de teléfono, botones App Store / Google Play).
+- **Versión B (variante `version-b`)**: vive en Amplitude como Custom Code de la variante; copia en
+  `web-experiments/landing-app/version-b.js`. Reemplaza todo `#app-landing` por un diseño distinto
+  (fondo oscuro, tipografía serif, botones «Tengo iPhone» / «Tengo Android»). Oculta la A por CSS
+  apenas corre para que no parpadee.
+- **Eventos (los mismos en A y B, sin eventos nuevos)** — se disparan desde `es/app/index.html` por
+  delegación sobre `[data-app-store]`, así la variante no trae tracking propio:
+  - `Page Viewed` `{ page_name: 'app-download', is_back_navigation: false, page_path }` al cargar
+  - `CTA Clicked` `{ cta_name: 'app_download_ios' | 'app_download_android' }` al tocar un botón; espera
+    a que el evento salga (máx. 1 s) y redirige a https://www.google.com
+  - La versión que vio cada usuario la registra el propio Web Experiment (`$impression` / user property del experimento).

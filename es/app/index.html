@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rutero — Descarga nuestra app</title>
+
+<!--
+  Landing "Descarga nuestra app" — base del Web Experiment `landing-descarga-app`.
+  - Lo que está en este archivo es la VERSIÓN A (control).
+  - La VERSIÓN B vive en Amplitude (Custom Code de la variante); copia en
+    /web-experiments/landing-app/version-b.js. Reemplaza todo #app-landing.
+  - Los eventos NO dependen de la versión: se disparan desde este archivo por
+    delegación sobre [data-app-store], así las dos versiones mandan exactamente
+    los mismos eventos con las mismas propiedades:
+      · Page Viewed  { page_name: 'app-download', is_back_navigation: false, page_path }
+      · CTA Clicked  { cta_name: 'app_download_ios' | 'app_download_android' }
+-->
+
+<!-- Unified Script (Analytics + Session Replay + Web Experiment) + Guides & Surveys -->
+<script src="https://cdn.amplitude.com/script/458dd9d688f8cf55b1df31bd22217671.js"></script>
+<script src="https://cdn.amplitude.com/script/458dd9d688f8cf55b1df31bd22217671.engagement.js"></script>
+<!-- init inline inmediatamente después del script, para que el loader no se auto-inicialice -->
+<script>
+  var _ampReady = false;
+  (function () {
+    try {
+      if (window.sessionReplay && window.sessionReplay.plugin) {
+        window.amplitude.add(window.sessionReplay.plugin({ sampleRate: 1 }));
+      }
+    } catch (e) { console.warn('[app-landing] Session Replay:', e.message); }
+    try {
+      if (window.engagement && window.engagement.plugin) {
+        window.amplitude.add(window.engagement.plugin({ locale: 'es' }));
+      }
+    } catch (e) { console.warn('[app-landing] G&S:', e.message); }
+    try {
+      window.amplitude.init('458dd9d688f8cf55b1df31bd22217671', {
+        fetchRemoteConfig: true,
+        autocapture: {
+          attribution: true, fileDownloads: true, formInteractions: true, pageViews: true,
+          sessions: true, elementInteractions: true, networkTracking: true, webVitals: true,
+          frustrationInteractions: true
+        }
+      });
+      _ampReady = true;
+    } catch (e) { console.error('[app-landing] Amplitude init FAILED:', e); }
+  })();
+</script>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ================= VERSIÓN A (control) ================= */
+  .la { --bg:#FBF8F3; --ink:#1F2A24; --primary:#1E6F5C; --primary-dark:#145247; --accent:#E8874A; --muted:#6B7A73; --border:#E7E1D6;
+        background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .la-nav { display:flex; align-items:center; padding:18px 40px; background:#fff; border-bottom:1px solid var(--border); }
+  .la-logo { font-weight:800; font-size:22px; letter-spacing:-.5px; color:var(--primary-dark); text-decoration:none; }
+  .la-logo span { color: var(--accent); }
+  .la-hero { max-width:1080px; margin:0 auto; padding:72px 40px; display:grid; grid-template-columns:1.1fr .9fr; gap:56px; align-items:center; }
+  .la-kicker { display:inline-block; background:#E3F1EC; color:var(--primary-dark); font-weight:700; font-size:12px; letter-spacing:.6px; text-transform:uppercase; padding:6px 12px; border-radius:999px; margin-bottom:18px; }
+  .la h1 { font-size:48px; line-height:1.05; letter-spacing:-1.5px; font-weight:800; color:var(--primary-dark); margin-bottom:16px; }
+  .la-sub { font-size:18px; color:var(--muted); line-height:1.5; margin-bottom:32px; max-width:460px; }
+  .la-stores { display:flex; gap:14px; flex-wrap:wrap; }
+  .la-store { display:flex; align-items:center; gap:12px; background:#111; color:#fff; text-decoration:none; padding:12px 22px; border-radius:12px; min-width:190px; transition:transform .12s ease; }
+  .la-store:hover { transform: translateY(-2px); }
+  .la-store svg { width:26px; height:26px; fill:#fff; flex-shrink:0; }
+  .la-store small { display:block; font-size:11px; opacity:.75; }
+  .la-store strong { display:block; font-size:18px; font-weight:600; }
+  .la-phone { justify-self:center; width:260px; height:520px; border-radius:40px; background:#111; padding:14px; box-shadow:0 30px 60px rgba(20,82,71,.25); }
+  .la-screen { width:100%; height:100%; border-radius:28px; background:linear-gradient(160deg, var(--primary-dark), var(--primary)); color:#fff; padding:28px 18px; display:flex; flex-direction:column; gap:14px; }
+  .la-screen .t { font-weight:800; font-size:20px; }
+  .la-screen .t span { color: var(--accent); }
+  .la-card { background:rgba(255,255,255,.14); border-radius:14px; padding:14px; font-size:13px; }
+  .la-card b { display:block; font-size:14px; margin-bottom:4px; }
+  @media (max-width: 820px) {
+    .la-hero { grid-template-columns:1fr; padding:44px 22px; text-align:center; }
+    .la-sub { margin-left:auto; margin-right:auto; }
+    .la-stores { justify-content:center; }
+    .la h1 { font-size:38px; }
+    .la-nav { padding:16px 22px; }
+  }
+</style>
+</head>
+<body>
+
+<main id="app-landing" data-landing="a">
+  <div class="la">
+    <nav class="la-nav">
+      <a class="la-logo" href="../">Rut<span>ero</span></a>
+    </nav>
+    <section class="la-hero">
+      <div>
+        <span class="la-kicker">Rutero en tu celular</span>
+        <h1>Descarga nuestra app</h1>
+        <p class="la-sub">Reserva tours, guarda tus favoritos y lleva tus entradas siempre contigo, incluso sin conexión.</p>
+        <div class="la-stores">
+          <a class="la-store" href="https://www.google.com" data-app-store="ios">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-.9 0-2.1.6-2.8 1.4-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.8-1.3z"/></svg>
+            <span><small>Descargar en</small><strong>App Store</strong></span>
+          </a>
+          <a class="la-store" href="https://www.google.com" data-app-store="android">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5v19c0 .4.4.6.7.4L21 12.4c.3-.2.3-.6 0-.8L4.7 2.1c-.3-.2-.7 0-.7.4z"/></svg>
+            <span><small>Disponible en</small><strong>Google Play</strong></span>
+          </a>
+        </div>
+      </div>
+      <div class="la-phone" aria-hidden="true">
+        <div class="la-screen">
+          <div class="t">Rut<span>ero</span></div>
+          <div class="la-card"><b>Trekking Cerro Catedral</b>Sáb 14 · 2 viajeros</div>
+          <div class="la-card"><b>Bodegas de Mendoza</b>Dom 22 · 4 viajeros</div>
+          <div class="la-card"><b>Tus entradas</b>Disponibles sin conexión</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  /* ===== Eventos — idénticos en las dos versiones ===== */
+  var APP_STORE_URL = 'https://www.google.com';
+
+  function track(eventName, props) {
+    try {
+      if (window.amplitude && _ampReady) {
+        console.log('[track]', eventName, props || {});
+        return window.amplitude.track(eventName, props || {});
+      }
+    } catch (e) { console.warn('[track] error:', e.message); }
+    return null;
+  }
+
+  track('Page Viewed', { page_name: 'app-download', is_back_navigation: false, page_path: location.pathname });
+
+  // Delegación: sirve para la versión A (HTML de este archivo) y para la versión B
+  // (HTML inyectado por el Web Experiment), mientras los botones tengan data-app-store.
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest && ev.target.closest('[data-app-store]');
+    if (!btn) return;
+    ev.preventDefault();
+    var store = btn.getAttribute('data-app-store'); // 'ios' | 'android'
+    var go = function () { window.location.href = APP_STORE_URL; };
+    var res = track('CTA Clicked', { cta_name: 'app_download_' + store });
+    // Esperamos a que el evento salga antes de redirigir (máx. 1 s)
+    var done = false;
+    var once = function () { if (!done) { done = true; go(); } };
+    setTimeout(once, 1000);
+    if (res && res.promise) { res.promise.then(once, once); } else { once(); }
+  });
+</script>
+</body>
+</html>
